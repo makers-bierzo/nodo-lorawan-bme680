@@ -410,11 +410,14 @@ def make_lid(screw_centers):
     )
     lid = plate.fuse(skirt_outer.cut(skirt_inner))
 
-    # Clearance holes for M3 lid screws.
+    # M3 screw clearance holes pass through both the lid plate and the
+    # locating skirt, which crosses the screw positions at the corners.
+    screw_hole_z = BASE_HEIGHT - LID_SKIRT_HEIGHT - 0.05
+    screw_hole_depth = LID_SKIRT_HEIGHT + LID_THICKNESS + 0.1
     for x, y in screw_centers:
         lid = lid.cut(
             Part.makeCylinder(
-                1.7, LID_THICKNESS + 0.2, Vector(x, y, BASE_HEIGHT - 0.05)
+                1.7, screw_hole_depth, Vector(x, y, screw_hole_z)
             )
         )
 
