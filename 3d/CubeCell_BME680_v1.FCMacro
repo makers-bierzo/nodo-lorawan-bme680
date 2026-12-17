@@ -45,6 +45,16 @@ BOARD_CLEARANCE = 4.0
 FLOOR = 2.8
 BOARD_STANDOFF = 5.5
 BASE_HEIGHT = 35.0
+MOUNT_TAB_PROJECTION = 12.0
+MOUNT_TAB_WIDTH = 60.0
+MOUNT_TAB_TIP_WIDTH = 16.0
+MOUNT_TAB_OVERLAP = 1.0
+MOUNT_TAB_CORNER_RADIUS = 3.0
+MOUNT_TAB_THICKNESS = 4.0
+MOUNT_TAB_HOLE_DIAMETER = 4.5
+MOUNT_TAB_SLOT_WIDTH = 3.0
+MOUNT_TAB_SLOT_LENGTH = 8.0
+MOUNT_TAB_SLOT_OFFSET = 8.4
 LID_THICKNESS = 2.4
 LID_SKIRT_HEIGHT = 7.0
 GASKET_GROOVE_WIDTH = 1.5
@@ -86,6 +96,79 @@ def rounded_box(x, y, z, dx, dy, dz, radius, edge_radius=0.0):
         ]
         shape = shape.makeFillet(edge_radius, top_edges)
     return shape
+
+
+def add_mounting_tabs(base):
+    """Add two tapered M4 ears, wide at the case and narrow at the tip."""
+    center_y = CASE_Y / 2.0
+    half_root = MOUNT_TAB_WIDTH / 2.0
+    half_tip = MOUNT_TAB_TIP_WIDTH / 2.0
+    shoulder_x = MOUNT_TAB_PROJECTION * 0.55
+    hole_offset = MOUNT_TAB_PROJECTION - 5.0
+    slot_x_offset = MOUNT_TAB_PROJECTION * 0.17
+    slot_y_offset = MOUNT_TAB_SLOT_OFFSET
+    tabs = (
+        (
+            (
+                (MOUNT_TAB_OVERLAP, center_y - half_root),
+                (-shoulder_x, center_y - half_tip),
+                (-MOUNT_TAB_PROJECTION + 2.0, center_y - half_tip),
+                (-MOUNT_TAB_PROJECTION, center_y - half_tip + 2.0),
+                (-MOUNT_TAB_PROJECTION, center_y + half_tip - 2.0),
+                (-MOUNT_TAB_PROJECTION + 2.0, center_y + half_tip),
+                (-shoulder_x, center_y + half_tip),
+                (MOUNT_TAB_OVERLAP, center_y + half_root),
+            ),
+            -hole_offset,
+            -slot_x_offset,
+        ),
+        (
+            (
+                (CASE_X - MOUNT_TAB_OVERLAP, center_y - half_root),
+                (CASE_X + shoulder_x, center_y - half_tip),
+                (CASE_X + MOUNT_TAB_PROJECTION - 2.0, center_y - half_tip),
+                (CASE_X + MOUNT_TAB_PROJECTION, center_y - half_tip + 2.0),
+                (CASE_X + MOUNT_TAB_PROJECTION, center_y + half_tip - 2.0),
+                (CASE_X + MOUNT_TAB_PROJECTION - 2.0, center_y + half_tip),
+                (CASE_X + shoulder_x, center_y + half_tip),
+                (CASE_X - MOUNT_TAB_OVERLAP, center_y + half_root),
+            ),
+            CASE_X + hole_offset,
+            CASE_X + slot_x_offset,
+        ),
+    )
+    for outline, hole_x, slot_x in tabs:
+        points = [Vector(x, y, 0) for x, y in outline]
+        points.append(points[0])
+        ear = Part.Face(Part.makePolygon(points)).extrude(
+            Vector(0, 0, MOUNT_TAB_THICKNESS)
+        )
+        vertical_edges = [
+            edge for edge in ear.Edges
+            if abs(edge.Vertexes[0].Point.z - edge.Vertexes[1].Point.z) > 0.01
+        ]
+        ear = ear.makeFillet(MOUNT_TAB_CORNER_RADIUS, vertical_edges)
+        base = base.fuse(ear)
+        base = base.cut(
+            Part.makeCylinder(
+                MOUNT_TAB_HOLE_DIAMETER / 2.0,
+                MOUNT_TAB_THICKNESS + 0.2,
+                Vector(hole_x, center_y, -0.1),
+            )
+        )
+        slot_half_centers = (MOUNT_TAB_SLOT_LENGTH - MOUNT_TAB_SLOT_WIDTH) / 2.0
+        for side in (-1.0, 1.0):
+            slot_y = center_y + side * slot_y_offset
+            base = base.cut(
+                capsule_slot(
+                    (slot_x, slot_y - slot_half_centers),
+                    (slot_x, slot_y + slot_half_centers),
+                    MOUNT_TAB_SLOT_WIDTH,
+                    -0.1,
+                    MOUNT_TAB_THICKNESS + 0.2,
+                )
+            )
+    return base.removeSplitter()
 
 
 def capsule_slot(a, b, width, z, height):
@@ -136,13 +219,6 @@ def add_feature(doc, name, label, shape, color, transparency=0):
     obj.ViewObject.LineColor = (0.15, 0.15, 0.15)
     obj.ViewObject.Transparency = transparency
     return obj
-
-
-def keyhole_cut(x, y, z, thickness):
-    """M4 wall screw keyhole: 6.5 mm head opening and 3.4 mm neck."""
-    head = Part.makeCylinder(3.25, thickness, Vector(x, y, z))
-    neck = capsule_slot((x, y), (x, y + 6.0), 3.4, z, thickness)
-    return head.fuse(neck)
 
 
 def signed_area(coords):
@@ -286,6 +362,10 @@ def make_base():
     )
     base = base.cut(groove_outer.cut(groove_inner))
 
+    # Replace the bottom keyholes and strap slots with four external mounting
+    # ears. PCB clearances, lid pilots and the sensor cable pass-through remain.
+    base = add_mounting_tabs(base)
+
     # Four corner screw bosses for the lid. Blind 2.5 mm pilot holes accept
     # M3 self-tapping screws (verify with the chosen filament and screw).
     corner = 4.0
@@ -350,21 +430,6 @@ def make_base():
     for start, end in ((left_v0, left_v1), (right_v0, right_v1)):
         base = base.cut(
             capsule_slot(start, end, 2.8, FLOOR, BOARD_STANDOFF + 0.2)
-        )
-
-    # Wall mounting keyholes, plus two slots for a narrow cable tie / strap.
-    # Both are through the rear plate, accessible with the PCB installed.
-    for y in (13.0, CASE_Y - 19.0):
-        base = base.cut(keyhole_cut(CASE_X / 2.0, y, -0.05, FLOOR + 0.1))
-    for x in (CASE_X * 0.27, CASE_X * 0.73):
-        base = base.cut(
-            capsule_slot(
-                (x, CASE_Y / 2.0 - 8.0),
-                (x, CASE_Y / 2.0 + 8.0),
-                4.5,
-                -0.05,
-                FLOOR + 0.1,
-            )
         )
 
     # Sensor lead pass-through in the right-hand wall. Fit a small cable

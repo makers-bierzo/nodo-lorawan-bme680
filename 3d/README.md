@@ -32,7 +32,7 @@ La pareja superior usa postes fijos y las dos posiciones inferiores comparten ra
 - Las esquinas exteriores de base y tapa tienen un radio de 4 mm y los bordes superiores, de 0,8 mm. La cavidad conserva el espacio rectangular para las PCB. El soporte y la visera del sensor también están redondeados, al igual que la placa del logo; no se modifican las letras ni el símbolo.
 - La tapa es desmontable con cuatro tornillos M3. La ranura perimetral está pensada para cordón de silicona de 1,5 mm.
 - El documento FreeCAD coloca sobre la tapa una placa con el logotipo vectorial de Makers Bierzo, reutilizado de `hardware/Adaptador_CubeCell_v1/Custom_lib.pretty/logo_mb_50x17mm.kicad_mod`. Se exporta como STL separado para poder imprimirlo en otro color y pegarlo o combinarlo con la tapa en el laminador.
-- Hay dos cerraduras tipo ojo de cerradura para tornillos de pared y dos ranuras traseras para brida/cinta estrecha.
+- La base tiene dos pestañas exteriores opuestas, anchas junto a la caja (60 mm) y estrechas hacia fuera, de 12 mm de vuelo y 4 mm de grosor, con esquinas redondeadas. Incluyen agujeros pasantes de Ø4,5 mm para tornillos M4 y ranuras de aligeramiento, inspiradas en la referencia visual. Sustituyen los agujeros de montaje en la base; se conservan las fijaciones de la PCB, los pilotos de la tapa y el pasacables del sensor.
 - La visera tiene aberturas para que el sensor mida el aire. **No es una caja estanca ni tiene clasificación IP**; evitar lluvia directa y comprobar condensación, radiación solar y lecturas en el montaje real.
 
 ## Impresión y validación
