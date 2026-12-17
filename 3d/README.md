@@ -26,6 +26,7 @@ La pareja superior usa postes fijos y las dos posiciones inferiores comparten ra
 ## Supuestos del prototipo
 
 - Se elimina el pasacables lateral y se añaden tres ranuras redondeadas de ventilación en cada una de las dos caras cortas con pestañas. La caja no es estanca ni tiene clasificación IP; protegerla de lluvia y polvo.
+- La base incorpora en el centro de la cara del extremo opuesto a la batería un tubo tumbado, perpendicular a esa cara, para una antena compacta de 868 MHz de hasta 50 mm. Sobresale 50 mm, mide 15,6 mm de diámetro exterior y 12 mm de diámetro interior, y queda cerrado en el extremo exterior. La tapa permanece plana. Comprobar el ajuste con la antena y el coaxial reales.
 - Las esquinas exteriores de base y tapa tienen un radio de 4 mm y los bordes superiores, de 0,8 mm. La cavidad conserva el espacio rectangular para las PCB. La placa del logo también está redondeada; no se modifican las letras ni el símbolo.
 - La tapa es desmontable con cuatro tornillos M3. La ranura perimetral está pensada para cordón de silicona de 1,5 mm.
 - El documento FreeCAD coloca sobre la tapa una placa con el logotipo vectorial de Makers Bierzo, reutilizado de `hardware/Adaptador_CubeCell_v1/Custom_lib.pretty/logo_mb_50x17mm.kicad_mod`. Se exporta como STL separado para poder imprimirlo en otro color y pegarlo o combinarlo con la tapa en el laminador.
