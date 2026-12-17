@@ -37,8 +37,6 @@ BATTERY_CENTER = (PCB_X_IN_CASE + 40.2, PCB_Y_IN_CASE + 11.43)
 WALL = 3.0
 CORNER_RADIUS = 4.0
 EDGE_RADIUS = 0.8
-SENSOR_CORNER_RADIUS = 4.0
-SENSOR_EDGE_RADIUS = 1.0
 BADGE_CORNER_RADIUS = 3.0
 BADGE_EDGE_RADIUS = 0.4
 BOARD_CLEARANCE = 4.0
@@ -55,6 +53,9 @@ MOUNT_TAB_HOLE_DIAMETER = 4.5
 MOUNT_TAB_SLOT_WIDTH = 3.0
 MOUNT_TAB_SLOT_LENGTH = 8.0
 MOUNT_TAB_SLOT_OFFSET = 8.4
+VENT_SLOT_LENGTH = 20.0
+VENT_SLOT_HEIGHT = 2.2
+VENT_SLOT_Z_CENTERS = (13.0, 19.0, 25.0)
 LID_THICKNESS = 2.4
 LID_SKIRT_HEIGHT = 7.0
 GASKET_GROOVE_WIDTH = 1.5
@@ -62,12 +63,6 @@ GASKET_GROOVE_DEPTH = 0.8
 CASE_X = PCB_WIDTH + 2.0 * (BOARD_CLEARANCE + WALL)
 CASE_Y = PCB_V1_LENGTH + 2.0 * (BOARD_CLEARANCE + WALL)
 
-# Generic AliExpress BME680 breakout estimate from the supplied photo.
-SENSOR_BOARD_ENVELOPE = 22.0
-SENSOR_PLATE_SIZE = 34.0
-SENSOR_PLATE_THICKNESS = 2.4
-SENSOR_HOOD_SIZE = 38.0
-SENSOR_HOOD_HEIGHT = 11.0
 BRAND_RELIEF = 0.6
 BADGE_WIDTH = 52.0
 BADGE_HEIGHT = 18.0
@@ -192,6 +187,25 @@ def capsule_slot(a, b, width, z, height):
     end_a = Part.makeCylinder(width / 2.0, height, Vector(a[0], a[1], z))
     end_b = Part.makeCylinder(width / 2.0, height, Vector(b[0], b[1], z))
     return middle.fuse(end_a).fuse(end_b)
+
+
+def side_vent_slot(x, y_center, z_center, length, height, depth):
+    """Rounded horizontal slot through a side wall, oriented along Y."""
+    radius = height / 2.0
+    half_straight = (length - height) / 2.0
+    slot = Part.makeBox(
+        depth,
+        length - height,
+        height,
+        Vector(x, y_center - half_straight, z_center - radius),
+    )
+    for y in (y_center - half_straight, y_center + half_straight):
+        slot = slot.fuse(
+            Part.makeCylinder(
+                radius, depth, Vector(x, y, z_center), Vector(1, 0, 0)
+            )
+        )
+    return slot
 
 
 def segment_rail(a, b, width, z, height):
@@ -362,8 +376,8 @@ def make_base():
     )
     base = base.cut(groove_outer.cut(groove_inner))
 
-    # Replace the bottom keyholes and strap slots with four external mounting
-    # ears. PCB clearances, lid pilots and the sensor cable pass-through remain.
+    # Replace the bottom keyholes and strap slots with two external mounting
+    # ears. PCB clearances and lid pilots remain.
     base = add_mounting_tabs(base)
 
     # Four corner screw bosses for the lid. Blind 2.5 mm pilot holes accept
@@ -432,17 +446,20 @@ def make_base():
             capsule_slot(start, end, 2.8, FLOOR, BOARD_STANDOFF + 0.2)
         )
 
-    # Sensor lead pass-through in the right-hand wall. Fit a small cable
-    # gland or grommet after checking the actual cable diameter.
-    cable_y = CASE_Y * 0.60
-    cable_z = 16.0
-    cable_hole = Part.makeCylinder(
-        3.0,
-        WALL + 0.4,
-        Vector(CASE_X - WALL - 0.2, cable_y, cable_z),
-        Vector(1, 0, 0),
-    )
-    base = base.cut(cable_hole)
+    # Three rounded ventilation slots on each short side wall. The former
+    # sensor cable pass-through is intentionally omitted.
+    for x in (-0.2, CASE_X - WALL - 0.2):
+        for z in VENT_SLOT_Z_CENTERS:
+            base = base.cut(
+                side_vent_slot(
+                    x,
+                    CASE_Y / 2.0,
+                    z,
+                    VENT_SLOT_LENGTH,
+                    VENT_SLOT_HEIGHT,
+                    WALL + 0.4,
+                )
+            )
     return base.removeSplitter(), screw_centers
 
 
@@ -487,101 +504,6 @@ def make_lid(screw_centers):
         )
 
     return lid.removeSplitter()
-
-
-def make_sensor_carrier():
-    """Loose sensor carrier sized generously for a common breakout board."""
-    size = SENSOR_PLATE_SIZE
-    x0 = CASE_X + 12.0
-    y0 = (CASE_Y - size) / 2.0
-    plate = rounded_box(
-        x0, y0, 0, size, size, SENSOR_PLATE_THICKNESS,
-        SENSOR_CORNER_RADIUS, EDGE_RADIUS,
-    )
-
-    # Center opening exposes the sensing area. Four slots allow the board's
-    # unknown hole pattern to be accommodated with M2 screws or small clips.
-    aperture = SENSOR_BOARD_ENVELOPE - 6.0
-    plate = plate.cut(
-        box(
-            x0 + (size - aperture) / 2.0,
-            y0 + (size - aperture) / 2.0,
-            -0.1,
-            aperture,
-            aperture,
-            SENSOR_PLATE_THICKNESS + 0.2,
-        )
-    )
-    slot_centers = (
-        (x0 + 6.0, y0 + 6.0),
-        (x0 + size - 6.0, y0 + 6.0),
-        (x0 + 6.0, y0 + size - 6.0),
-        (x0 + size - 6.0, y0 + size - 6.0),
-    )
-    for x, y in slot_centers:
-        plate = plate.cut(
-            capsule_slot(
-                (x, y - 2.0),
-                (x, y + 2.0),
-                2.8,
-                -0.1,
-                SENSOR_PLATE_THICKNESS + 0.2,
-            )
-        )
-    return plate.removeSplitter()
-
-
-def make_sensor_hood():
-    """Vented rain hood, open underneath so the sensor can exchange air."""
-    size = SENSOR_HOOD_SIZE
-    wall = 2.0
-    roof = 2.0
-    height = SENSOR_HOOD_HEIGHT
-    x0 = CASE_X + 10.0
-    y0 = (CASE_Y - size) / 2.0
-    z0 = 5.0
-
-    outer = rounded_box(
-        x0, y0, z0, size, size, height,
-        SENSOR_CORNER_RADIUS, SENSOR_EDGE_RADIUS,
-    )
-    inner = box(
-        x0 + wall,
-        y0 + wall,
-        z0,
-        size - 2 * wall,
-        size - 2 * wall,
-        height - roof,
-    )
-    hood = outer.cut(inner)
-
-    # Low horizontal vents on all four sides. The roof overhang and downward-
-    # facing open bottom reduce direct splash while keeping the sensor exposed.
-    vent_height = 2.0
-    vent_z = z0 + 2.0
-    vent_margin = 7.0
-    vent_length = size - 2 * vent_margin
-    for x in (x0 - 0.1, x0 + size - wall + 0.1):
-        vent = box(
-            x,
-            y0 + vent_margin,
-            vent_z,
-            wall + 0.2,
-            vent_length,
-            vent_height,
-        )
-        hood = hood.cut(vent)
-    for y in (y0 - 0.1, y0 + size - wall + 0.1):
-        vent = box(
-            x0 + vent_margin,
-            y,
-            vent_z,
-            vent_length,
-            wall + 0.2,
-            vent_height,
-        )
-        hood = hood.cut(vent)
-    return hood.removeSplitter()
 
 
 def add_reference_shapes(doc):
@@ -676,19 +598,9 @@ def build():
         (0.25, 0.42, 0.62)
     )
 
-    carrier_shape = make_sensor_carrier()
-    carrier_obj = add_feature(
-        doc, "SensorCarrier", "03 — Adjustable BME680 carrier (approx.)",
-        carrier_shape, (0.55, 0.32, 0.65)
-    )
-    hood_shape = make_sensor_hood()
-    hood_obj = add_feature(
-        doc, "SensorRainHood", "04 — Vented sensor rain hood (approx.)",
-        hood_shape, (0.85, 0.62, 0.25)
-    )
     badge_shape = make_makers_bierzo_badge()
     badge_obj = add_feature(
-        doc, "MakersBierzoBadge", "05 — Makers Bierzo logo plaque",
+        doc, "MakersBierzoBadge", "03 — Makers Bierzo logo plaque",
         badge_shape, (0.18, 0.18, 0.20)
     )
 
@@ -702,21 +614,10 @@ def build():
         "caja_tapa_v1.stl",
         (0.0, 0.0, -(BASE_HEIGHT - LID_SKIRT_HEIGHT)),
     )
-    export_mesh(
-        carrier_obj,
-        "soporte_sensor_v1.stl",
-        (-(CASE_X + 12.0), -((CASE_Y - SENSOR_PLATE_SIZE) / 2.0), 0.0),
-    )
-    export_mesh(
-        hood_obj,
-        "visera_sensor_v1.stl",
-        (-(CASE_X + 10.0), -((CASE_Y - SENSOR_HOOD_SIZE) / 2.0), -5.0),
-    )
     export_mesh(badge_obj, "logo_makers_bierzo_v1.stl")
 
     # Exploded preview placements do not affect the print meshes.
     lid_obj.Placement.Base = Vector(0, 0, 10.0)
-    hood_obj.Placement.Base = Vector(0, 0, -2.6)
     badge_obj.Placement.Base = Vector(
         (CASE_X - BADGE_WIDTH) / 2.0,
         (CASE_Y - BADGE_HEIGHT) / 2.0,
@@ -731,9 +632,6 @@ def build():
         log.write("Case base: %.3f x %.3f x %.3f mm\n" % (CASE_X, CASE_Y, BASE_HEIGHT))
         log.write("PCB v0: %.3f x %.3f mm\n" % (PCB_WIDTH, PCB_V0_LENGTH))
         log.write("PCB v1: %.3f x %.3f mm\n" % (PCB_WIDTH, PCB_V1_LENGTH))
-        log.write("Sensor board allowance: %.1f x %.1f mm\n" % (
-            SENSOR_BOARD_ENVELOPE, SENSOR_BOARD_ENVELOPE
-        ))
 
     Gui.activeDocument().activeView().viewAxonometric()
     Gui.activeDocument().activeView().fitAll()
