@@ -15,7 +15,7 @@ Los archivos `.FCStd` y `.stl` los crea la macro al ejecutarla con FreeCAD. Si t
 
 ## Compatibilidad considerada
 
-Las dimensiones y agujeros se han tomado de los archivos KiCad:
+Las dimensiones y agujeros se han tomado de los archivos KiCad. En FreeCAD, las placas de referencia incluyen los cuatro agujeros de montaje pasantes de Ø2 mm en estas coordenadas:
 
 | Versión | Contorno PCB | Agujeros superiores (relativos al borde superior) | Agujeros inferiores |
 |---|---:|---|---|

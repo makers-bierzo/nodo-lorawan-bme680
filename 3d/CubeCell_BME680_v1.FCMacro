@@ -518,17 +518,32 @@ def make_sensor_hood():
 
 def add_reference_shapes(doc):
     # Hidden reference envelopes help check the intended fit in FreeCAD.
+    # Show the four PCB mounting holes as 2 mm through-holes, matching KiCad.
+    def pcb_reference_shape(length, holes):
+        z = FLOOR + BOARD_STANDOFF
+        board = box(
+            PCB_X_IN_CASE,
+            PCB_Y_IN_CASE,
+            z,
+            PCB_WIDTH,
+            length,
+            1.6,
+        )
+        for px, py in holes:
+            hole = Part.makeCylinder(
+                1.0,
+                1.8,
+                Vector(PCB_X_IN_CASE + px, PCB_Y_IN_CASE + py, z - 0.1),
+            )
+            board = board.cut(hole)
+        return board
+
     v0 = add_feature(
         doc,
         "PCB_v0_reference",
         "Reference only — PCB v0 (81.28 × 66.04)",
-        box(
-            PCB_X_IN_CASE,
-            PCB_Y_IN_CASE,
-            FLOOR + BOARD_STANDOFF,
-            PCB_WIDTH,
-            PCB_V0_LENGTH,
-            1.6,
+        pcb_reference_shape(
+            PCB_V0_LENGTH, UPPER_HOLES + LOWER_HOLES_V0
         ),
         (0.15, 0.35, 0.18),
         75,
@@ -537,13 +552,8 @@ def add_reference_shapes(doc):
         doc,
         "PCB_v1_reference",
         "Reference only — PCB v1 (81.28 × 73.025)",
-        box(
-            PCB_X_IN_CASE,
-            PCB_Y_IN_CASE,
-            FLOOR + BOARD_STANDOFF,
-            PCB_WIDTH,
-            PCB_V1_LENGTH,
-            1.6,
+        pcb_reference_shape(
+            PCB_V1_LENGTH, UPPER_HOLES + LOWER_HOLES_V1
         ),
         (0.15, 0.35, 0.18),
         75,
