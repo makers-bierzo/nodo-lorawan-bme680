@@ -41,7 +41,14 @@ BADGE_CORNER_RADIUS = 3.0
 BADGE_EDGE_RADIUS = 0.4
 BOARD_CLEARANCE = 4.0
 FLOOR = 2.8
-BOARD_STANDOFF = 5.5
+BOARD_STANDOFF = 4.0
+PCB_POST_DIAMETER = 6.0
+PCB_SCREW_PILOT_DIAMETER = 1.5
+PCB_LOWER_RAIL_WIDTH = 5.0
+PCB_LOWER_RAIL_END_EXTENSION = 4.0
+BATTERY_SUPPORT_LENGTH = 16.0
+BATTERY_SUPPORT_WIDTH = 8.0
+BATTERY_SUPPORT_X_OFFSETS = (-22.0, 0.0, 22.0)
 BASE_HEIGHT = 35.0
 MOUNT_TAB_PROJECTION = 12.0
 MOUNT_TAB_WIDTH = 60.0
@@ -264,20 +271,8 @@ def add_antenna_tube(base):
 
 
 def segment_rail(a, b, width, z, height):
-    """Raised rail following a line between two XY points."""
-    dx = b[0] - a[0]
-    dy = b[1] - a[1]
-    length = math.hypot(dx, dy)
-    nx = -dy / length * width / 2.0
-    ny = dx / length * width / 2.0
-    points = [
-        Vector(a[0] + nx, a[1] + ny, z),
-        Vector(b[0] + nx, b[1] + ny, z),
-        Vector(b[0] - nx, b[1] - ny, z),
-        Vector(a[0] - nx, a[1] - ny, z),
-        Vector(a[0] + nx, a[1] + ny, z),
-    ]
-    return Part.Face(Part.makePolygon(points)).extrude(Vector(0, 0, height))
+    """Raised support rail with rounded ends."""
+    return capsule_slot(a, b, width, z, height)
 
 
 def add_feature(doc, name, label, shape, color, transparency=0):
@@ -451,16 +446,17 @@ def make_base():
         )
         base = base.fuse(boss)
 
-    # PCB standoffs: the upper pair is common to v0 and v1.
-    standoff_top = FLOOR + BOARD_STANDOFF
+    # M2 sheet-metal screws use small pilot holes; keep a compact bearing pad.
     for px, py in UPPER_HOLES:
         x = PCB_X_IN_CASE + px
         y = PCB_Y_IN_CASE + py
-        post = Part.makeCylinder(3.25, BOARD_STANDOFF, Vector(x, y, FLOOR))
+        post = Part.makeCylinder(
+            PCB_POST_DIAMETER / 2.0, BOARD_STANDOFF, Vector(x, y, FLOOR)
+        )
         base = base.fuse(post)
 
-    # Lower mounting points differ between v0 and v1. Two diagonal slotted
-    # rails provide a single case floor that accepts either hole pattern.
+    # Lower mounting points differ between v0 and v1. Narrow rails carry a
+    # pilot at each version's exact hole location.
     left_v0 = (
         PCB_X_IN_CASE + LOWER_HOLES_V0[0][0],
         PCB_Y_IN_CASE + LOWER_HOLES_V0[0][1],
@@ -478,8 +474,27 @@ def make_base():
         PCB_Y_IN_CASE + LOWER_HOLES_V1[1][1],
     )
     for start, end in ((left_v0, left_v1), (right_v0, right_v1)):
+        dx = end[0] - start[0]
+        dy = end[1] - start[1]
+        length = math.hypot(dx, dy)
+        ux = dx / length
+        uy = dy / length
+        extended_start = (
+            start[0] - ux * PCB_LOWER_RAIL_END_EXTENSION,
+            start[1] - uy * PCB_LOWER_RAIL_END_EXTENSION,
+        )
+        extended_end = (
+            end[0] + ux * PCB_LOWER_RAIL_END_EXTENSION,
+            end[1] + uy * PCB_LOWER_RAIL_END_EXTENSION,
+        )
         base = base.fuse(
-            segment_rail(start, end, 8.0, FLOOR, BOARD_STANDOFF)
+            segment_rail(
+                extended_start,
+                extended_end,
+                PCB_LOWER_RAIL_WIDTH,
+                FLOOR,
+                BOARD_STANDOFF,
+            )
         )
 
     # Screw pilots for the lid.
@@ -489,17 +504,41 @@ def make_base():
         )
         base = base.cut(pilot)
 
-    # PCB M2 clearance holes. The diagonal lower slots accept both variants.
+    # Pilot holes for 2 mm self-tapping screws through the PCB mounting holes.
     for px, py in UPPER_HOLES:
         x = PCB_X_IN_CASE + px
         y = PCB_Y_IN_CASE + py
         base = base.cut(
-            Part.makeCylinder(1.35, BOARD_STANDOFF + 0.2, Vector(x, y, FLOOR))
+            Part.makeCylinder(
+                PCB_SCREW_PILOT_DIAMETER / 2.0,
+                BOARD_STANDOFF + 0.2,
+                Vector(x, y, FLOOR),
+            )
         )
-    for start, end in ((left_v0, left_v1), (right_v0, right_v1)):
+    for x, y in (left_v0, left_v1, right_v0, right_v1):
         base = base.cut(
-            capsule_slot(start, end, 2.8, FLOOR, BOARD_STANDOFF + 0.2)
+            Part.makeCylinder(
+                PCB_SCREW_PILOT_DIAMETER / 2.0,
+                BOARD_STANDOFF + 0.2,
+                Vector(x, y, FLOOR),
+            )
         )
+
+    # Three low rounded pads under the cell support the PCB against battery load.
+    battery_support_height = BOARD_STANDOFF
+    for x_offset in BATTERY_SUPPORT_X_OFFSETS:
+        battery_support = rounded_box(
+            BATTERY_CENTER[0]
+            + x_offset
+            - BATTERY_SUPPORT_LENGTH / 2.0,
+            BATTERY_CENTER[1] - BATTERY_SUPPORT_WIDTH / 2.0,
+            FLOOR,
+            BATTERY_SUPPORT_LENGTH,
+            BATTERY_SUPPORT_WIDTH,
+            battery_support_height,
+            2.0,
+        )
+        base = base.fuse(battery_support)
 
     # Three rounded ventilation slots on each short side wall. The former
     # sensor cable pass-through is intentionally omitted.
