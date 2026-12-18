@@ -12,6 +12,12 @@ Diseño paramétrico inicial en FreeCAD para las placas adaptadoras CubeCell v0 
 
 Los archivos `.FCStd` y `.stl` los crea la macro al ejecutarla con FreeCAD. Si todavía no están presentes, abre `CubeCell_BME680_v1.FCMacro` desde FreeCAD o ejecútala desde la consola de Python de FreeCAD.
 
+## Vista previa 3D
+
+Base y tapa en vista explosionada, renderizadas desde los STL actuales:
+
+![Vista 3D explosionada de la base y la tapa](vista_previa_base_tapa.png)
+
 ## Compatibilidad considerada
 
 Las dimensiones y agujeros se han tomado de los archivos KiCad. En FreeCAD, las placas de referencia incluyen los cuatro agujeros de montaje pasantes de Ø2 mm en estas coordenadas:
