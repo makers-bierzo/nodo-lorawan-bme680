@@ -56,13 +56,14 @@ MOUNT_TAB_SLOT_OFFSET = 8.4
 VENT_SLOT_LENGTH = 20.0
 VENT_SLOT_HEIGHT = 2.2
 VENT_SLOT_Z_CENTERS = (13.0, 19.0, 25.0)
-ANTENNA_LENGTH = 50.0
-ANTENNA_TUBE_OUTER_DIAMETER = 15.6
-ANTENNA_TUBE_WALL = 1.8
-ANTENNA_TUBE_CAP = 1.5
-ANTENNA_TUBE_OUTSIDE_LENGTH = 50.0
+ANTENNA_LENGTH = 70.0
+ANTENNA_TUBE_OUTER_DIAMETER = 14.0
+ANTENNA_TUBE_WALL = 2.0
+ANTENNA_TUBE_CAP = 2.0
+ANTENNA_TUBE_OUTSIDE_LENGTH = 70.0
+ANTENNA_TUBE_FLARE_LENGTH = 6.0
+ANTENNA_TUBE_FLARE_ROOT_DIAMETER = 23.0
 ANTENNA_TUBE_ROOT_LENGTH = WALL + 0.2
-ANTENNA_TUBE_LENGTH = ANTENNA_TUBE_ROOT_LENGTH + ANTENNA_TUBE_OUTSIDE_LENGTH
 ANTENNA_TUBE_CENTER_Z = BASE_HEIGHT / 2.0
 LID_THICKNESS = 2.4
 LID_SKIRT_HEIGHT = 7.0
@@ -223,23 +224,40 @@ def add_antenna_tube(base):
     tube_start_y = CASE_Y - ANTENNA_TUBE_ROOT_LENGTH
     radius = ANTENNA_TUBE_OUTER_DIAMETER / 2.0
     inner_radius = radius - ANTENNA_TUBE_WALL
+    tip_center_y = (
+        CASE_Y + ANTENNA_TUBE_OUTSIDE_LENGTH - radius
+    )
+    cylinder_length = tip_center_y - tube_start_y
     tube = Part.makeCylinder(
         radius,
-        ANTENNA_TUBE_LENGTH,
+        cylinder_length,
         Vector(center_x, tube_start_y, center_z),
         Vector(0, 1, 0),
     )
-    base = base.fuse(tube)
+    rounded_tip = Part.makeSphere(
+        radius, Vector(center_x, tip_center_y, center_z)
+    )
+    flare = Part.makeCone(
+        ANTENNA_TUBE_FLARE_ROOT_DIAMETER / 2.0,
+        radius,
+        ANTENNA_TUBE_FLARE_LENGTH,
+        Vector(center_x, CASE_Y - 0.2, center_z),
+        Vector(0, 1, 0),
+    )
+    base = base.fuse(tube).fuse(rounded_tip).fuse(flare)
 
     # The tube is open to the enclosure at its root and capped at the far end.
     inner_start_y = tube_start_y
-    inner_length = ANTENNA_TUBE_LENGTH - ANTENNA_TUBE_CAP
     base = base.cut(
         Part.makeCylinder(
-            inner_radius,
-            inner_length,
+            inner_radius, cylinder_length,
             Vector(center_x, inner_start_y, center_z),
             Vector(0, 1, 0),
+        )
+    )
+    base = base.cut(
+        Part.makeSphere(
+            inner_radius, Vector(center_x, tip_center_y, center_z)
         )
     )
     return base.removeSplitter()
