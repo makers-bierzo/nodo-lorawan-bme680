@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # Parametric first-pass enclosure for the Makers Bierzo CubeCell adapter.
 # Run this macro from FreeCAD. It creates a FreeCAD document and exports the
 # printable parts next to this file.
@@ -281,9 +282,11 @@ def add_feature(doc, name, label, shape, color, transparency=0):
     obj = doc.addObject("PartDesign::Feature", name)
     obj.Label = label
     obj.Shape = shape.removeSplitter()
-    obj.ViewObject.ShapeColor = color
-    obj.ViewObject.LineColor = (0.15, 0.15, 0.15)
-    obj.ViewObject.Transparency = transparency
+    view = obj.ViewObject
+    if view is not None:
+        view.ShapeColor = color
+        view.LineColor = (0.15, 0.15, 0.15)
+        view.Transparency = transparency
     return obj
 
 
@@ -656,8 +659,9 @@ def add_reference_shapes(doc):
         (0.15, 0.35, 0.18),
         75,
     )
-    v0.Visibility = False
-    v1.Visibility = False
+    if v0.ViewObject is not None:
+        v0.ViewObject.Visibility = False
+        v1.ViewObject.Visibility = False
 
     # Simplified cell envelope for visual clearance checking only.
     # Cylinder axis is along X, matching the holder footprint on both boards.
@@ -679,7 +683,8 @@ def add_reference_shapes(doc):
         (0.75, 0.55, 0.15),
         65,
     )
-    battery_obj.Visibility = False
+    if battery_obj.ViewObject is not None:
+        battery_obj.ViewObject.Visibility = False
 
 
 def export_mesh(obj, filename, print_translation=(0.0, 0.0, 0.0)):
@@ -735,19 +740,20 @@ def build():
     fcstd_path = os.path.join(ROOT, "CubeCell_BME680_Universal_v1.FCStd")
     doc.saveAs(fcstd_path)
 
-    with open(LOG_PATH, "w") as log:
+    with open(LOG_PATH, "w", encoding="utf-8") as log:
         log.write("FreeCAD enclosure generation completed.\n")
         log.write("Case base: %.3f x %.3f x %.3f mm\n" % (CASE_X, CASE_Y, BASE_HEIGHT))
         log.write("PCB v0: %.3f x %.3f mm\n" % (PCB_WIDTH, PCB_V0_LENGTH))
         log.write("PCB v1: %.3f x %.3f mm\n" % (PCB_WIDTH, PCB_V1_LENGTH))
 
-    Gui.activeDocument().activeView().viewAxonometric()
-    Gui.activeDocument().activeView().fitAll()
+    if App.GuiUp:
+        Gui.activeDocument().activeView().viewAxonometric()
+        Gui.activeDocument().activeView().fitAll()
 
 
 try:
     build()
 except Exception:
-    with open(LOG_PATH, "w") as log:
+    with open(LOG_PATH, "w", encoding="utf-8") as log:
         log.write(traceback.format_exc())
     raise
