@@ -69,11 +69,12 @@ VENT_HOOD_LENGTH_EXTRA = 6.0
 VENT_HOOD_PROJECTION = 6.0
 VENT_HOOD_FRONT_THICKNESS = 1.2
 VENT_HOOD_END_THICKNESS = 1.2
+VENT_HOOD_BOTTOM_THICKNESS = 1.2
 VENT_HOOD_ROOT_OVERLAP = 0.4
 VENT_HOOD_CORNER_RADIUS = 2.0
 VENT_HOOD_TOP_EDGE_RADIUS = 0.8
 VENT_HOOD_INNER_RADIUS = 0.8
-VENT_HOOD_BOTTOM_MARGIN = 2.0
+VENT_HOOD_BOTTOM_MARGIN = 2.8
 VENT_HOOD_ROOF_UNDERSIDE_MARGIN = 2.8
 VENT_HOOD_ROOF_OUTER_TOP_MARGIN = 3.8
 VENT_HOOD_ROOF_INNER_TOP_MARGIN = 4.6
@@ -315,13 +316,14 @@ def side_vent_canopy(wall_x, y_center, outward):
         VENT_HOOD_TOP_EDGE_RADIUS,
     )
 
-    # Hollow the canopy from below and through the far-end mouth. The
-    # remaining front, roof and antenna-facing end form the rain baffle.
+    # Hollow the canopy through its root and opposite-end mouth while keeping
+    # the floor, front, roof and antenna-facing end closed as rain baffles.
     inner_x_a = x_at(inner_u_min)
     inner_x_b = x_at(inner_u_max)
     inner_y_start = y_start - 0.1
     inner_y_end = y_end - VENT_HOOD_END_THICKNESS
-    inner_z_start = z_bottom - 0.1
+    # Keep a closed floor while leaving clearance below the lowest vent slot.
+    inner_z_start = z_bottom + VENT_HOOD_BOTTOM_THICKNESS
     inner = rounded_box_away_from_root(
         min(inner_x_a, inner_x_b),
         inner_y_start,
@@ -654,7 +656,7 @@ def make_base():
         base = base.fuse(battery_support)
 
     # Three rounded ventilation slots on each side wall, covered together by
-    # one open-bottom canopy whose closed end faces the antenna.
+    # one closed-bottom canopy whose closed end faces the antenna.
     vent_sides = (
         (-0.2, 0.0, -1.0),
         (CASE_X - WALL - 0.2, CASE_X, 1.0),
