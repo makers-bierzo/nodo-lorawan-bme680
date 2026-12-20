@@ -16,7 +16,14 @@ Los archivos `.FCStd` y `.stl` los crea la macro al ejecutarla con FreeCAD. Si t
 
 Base y tapa en vista explosionada, renderizadas desde los STL actuales:
 
-![Vista 3D explosionada de la base y la tapa](vista_previa_base_tapa.png)
+<img src="vista_previa_base_tapa.png" alt="Vista 3D explosionada de la base y la tapa" width="700">
+
+Vista lateral adicional para apreciar mejor el soporte de antena:
+
+<img src="vista_previa_soporte_antena.png" alt="Vista lateral del soporte de antena" width="700">
+
+Para regenerar ambas imágenes desde `3d/`, ejecuta con el Python incluido en FreeCAD:
+`python -B -c "import render_pcb_caja as r; r.render_enclosure_previews()"`
 
 ## Compatibilidad considerada
 

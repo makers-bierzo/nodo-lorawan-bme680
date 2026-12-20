@@ -29,6 +29,7 @@ BOARD_Z0 = 8.3
 BOARD_T = 1.6
 BOARD_TOP = BOARD_Z0 + BOARD_T
 LID_OFFSET_Z = 28.0
+EXPLODED_LID_OFFSET_Z = 36.0
 BATTERY_CENTER_BOARD = (40.2, 11.43)
 BATTERY_DIAMETER = 18.6
 BATTERY_LENGTH = 65.0
@@ -268,11 +269,11 @@ def board_items(board):
     return items
 
 
-def case_items(base_tris, lid_tris=None):
+def case_items(base_tris, lid_tris=None, lid_offset_z=LID_OFFSET_Z):
     items = [(tri.tolist(), COLORS["case"]) for tri in base_tris]
     if lid_tris is not None:
         shifted = lid_tris.copy()
-        shifted[:, :, 2] += LID_OFFSET_Z
+        shifted[:, :, 2] += lid_offset_z
         items.extend((tri.tolist(), COLORS["lid"]) for tri in shifted)
     return items
 
@@ -298,13 +299,16 @@ def triangulate(items, light):
     return np.array(tris), np.array(colors)
 
 
-def render(items, title, out_path, width=1500, height=1050):
+def render(
+    items, title, out_path, width=1500, height=1050, elev=32, azim=-62,
+    top_margin=40,
+):
     light = np.array([-0.45, -0.65, 0.9])
     light = light / np.linalg.norm(light)
     tris, colors = triangulate(items, light)
 
-    elev = math.radians(32)
-    azim = math.radians(-62)
+    elev = math.radians(elev)
+    azim = math.radians(azim)
     eye = np.array([
         math.cos(elev) * math.cos(azim),
         math.cos(elev) * math.sin(azim),
@@ -323,7 +327,7 @@ def render(items, title, out_path, width=1500, height=1050):
     margin = 40
     scale = min(
         (width - 2 * margin) / (sx.max() - sx.min()),
-        (height - 2 * margin) / (sy.max() - sy.min()),
+        (height - top_margin - margin) / (sy.max() - sy.min()),
     )
     px = margin + (sx - sx.min()) * scale
     py = height - margin - (sy - sy.min()) * scale
@@ -366,6 +370,30 @@ def render(items, title, out_path, width=1500, height=1050):
     fig.text(0.5, 0.96, title, ha="center", fontsize=15)
     fig.savefig(out_path, facecolor="white")
     plt.close(fig)
+
+
+def render_enclosure_previews():
+    base_tris = read_binary_stl(os.path.join(ROOT, "caja_base_v1.stl"))
+    lid_tris = read_binary_stl(os.path.join(ROOT, "caja_tapa_v1.stl"))
+    assembly = case_items(base_tris, lid_tris, EXPLODED_LID_OFFSET_Z)
+    render(
+        assembly,
+        "Carcasa — base y tapa (vista explosionada)",
+        os.path.join(ROOT, "vista_previa_base_tapa.png"),
+        width=1600,
+        height=1200,
+    )
+    render(
+        assembly,
+        "Carcasa — vista lateral del soporte de antena",
+        os.path.join(ROOT, "vista_previa_soporte_antena.png"),
+        width=1600,
+        height=1200,
+        elev=35.264,
+        azim=45,
+        top_margin=100,
+    )
+    print("Vistas previas guardadas: base/tapa y soporte de antena")
 
 
 def main():
