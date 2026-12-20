@@ -31,7 +31,7 @@ La pareja superior usa postes fijos de Ø6 mm; los puntos inferiores tienen pilo
 
 ## Supuestos del prototipo
 
-- Se elimina el pasacables lateral y se añaden tres ranuras redondeadas de ventilación en cada una de las dos caras cortas con pestañas. La caja no es estanca ni tiene clasificación IP; protegerla de lluvia y polvo.
+- Se elimina el pasacables lateral y se añaden tres ranuras redondeadas de ventilación en cada lateral, desplazadas hacia el extremo de la antena para reservar espacio a futuras viseras, pero separadas 5 mm de ese extremo para despejar los alojamientos de los tornillos. Se conservan las alturas originales de las ranuras. La caja no es estanca ni tiene clasificación IP; protegerla de lluvia y polvo.
 - La base incorpora en el centro de la cara del extremo opuesto a la batería un tubo tumbado, perpendicular a esa cara, para una antena compacta de 868 MHz de hasta 70 mm. Sobresale 70 mm, mide 14 mm de diámetro exterior y 10 mm de diámetro interior, y tiene la punta redondeada. Una transición cónica refuerza la unión con la cara. La tapa permanece plana; comprobar el ajuste con la antena y el coaxial reales.
 - Las esquinas exteriores de base y tapa tienen un radio de 4 mm y los bordes superiores, de 0,8 mm. La cavidad conserva el espacio rectangular para las PCB. La placa del logo también está redondeada; no se modifican las letras ni el símbolo.
 - La tapa es desmontable con cuatro tornillos M3. La ranura perimetral está pensada para cordón de silicona de 1,5 mm.

@@ -64,6 +64,7 @@ MOUNT_TAB_SLOT_OFFSET = 8.4
 VENT_SLOT_LENGTH = 20.0
 VENT_SLOT_HEIGHT = 2.2
 VENT_SLOT_Z_CENTERS = (13.0, 19.0, 25.0)
+VENT_SLOT_Y_CENTER_FROM_ANTENNA_END = 20.0
 ANTENNA_LENGTH = 70.0
 ANTENNA_TUBE_OUTER_DIAMETER = 14.0
 ANTENNA_TUBE_WALL = 2.0
@@ -81,6 +82,7 @@ GASKET_GROOVE_WIDTH = 1.5
 GASKET_GROOVE_DEPTH = 0.8
 CASE_X = PCB_WIDTH + 2.0 * (BOARD_CLEARANCE + WALL)
 CASE_Y = PCB_V1_LENGTH + 2.0 * (BOARD_CLEARANCE + WALL)
+VENT_SLOT_Y_CENTER = CASE_Y - VENT_SLOT_Y_CENTER_FROM_ANTENNA_END
 
 BRAND_RELIEF = 0.6
 BADGE_WIDTH = 52.0
@@ -544,14 +546,14 @@ def make_base():
         )
         base = base.fuse(battery_support)
 
-    # Three rounded ventilation slots on each short side wall. The former
-    # sensor cable pass-through is intentionally omitted.
+    # Three rounded ventilation slots on each side wall, shifted toward the
+    # antenna end to leave room for future rain hoods near the mounting tabs.
     for x in (-0.2, CASE_X - WALL - 0.2):
         for z in VENT_SLOT_Z_CENTERS:
             base = base.cut(
                 side_vent_slot(
                     x,
-                    CASE_Y / 2.0,
+                    VENT_SLOT_Y_CENTER,
                     z,
                     VENT_SLOT_LENGTH,
                     VENT_SLOT_HEIGHT,
