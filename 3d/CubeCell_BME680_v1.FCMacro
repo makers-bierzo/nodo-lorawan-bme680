@@ -64,20 +64,25 @@ MOUNT_TAB_SLOT_OFFSET = 8.4
 VENT_SLOT_LENGTH = 20.0
 VENT_SLOT_HEIGHT = 2.2
 VENT_SLOT_Z_CENTERS = (13.0, 19.0, 25.0)
-VENT_SLOT_Y_CENTER_FROM_ANTENNA_END = 20.0
+VENT_SLOT_Y_CENTER_FROM_ANTENNA_END = 19.0
+VENT_HOOD_Y_OFFSET = 1.0
 VENT_HOOD_LENGTH_EXTRA = 6.0
 VENT_HOOD_PROJECTION = 6.0
 VENT_HOOD_FRONT_THICKNESS = 1.2
 VENT_HOOD_END_THICKNESS = 1.2
-VENT_HOOD_BOTTOM_THICKNESS = 1.2
 VENT_HOOD_ROOT_OVERLAP = 0.4
 VENT_HOOD_CORNER_RADIUS = 2.0
 VENT_HOOD_TOP_EDGE_RADIUS = 0.8
 VENT_HOOD_INNER_RADIUS = 0.8
-VENT_HOOD_BOTTOM_MARGIN = 2.8
+VENT_HOOD_BOTTOM_EDGE_RADIUS = 0.8
 VENT_HOOD_ROOF_UNDERSIDE_MARGIN = 2.8
 VENT_HOOD_ROOF_OUTER_TOP_MARGIN = 3.8
 VENT_HOOD_ROOF_INNER_TOP_MARGIN = 4.6
+VENT_HOOD_BOTTOM_THICKNESS = (
+    VENT_HOOD_ROOF_INNER_TOP_MARGIN - VENT_HOOD_ROOF_UNDERSIDE_MARGIN
+)
+# Match the exterior margins above and below the vents to center them vertically.
+VENT_HOOD_BOTTOM_MARGIN = VENT_HOOD_ROOF_INNER_TOP_MARGIN
 ANTENNA_LENGTH = 70.0
 ANTENNA_TUBE_OUTER_DIAMETER = 14.0
 ANTENNA_TUBE_WALL = 2.0
@@ -282,7 +287,8 @@ def side_vent_slot(x, y_center, z_center, length, height, depth):
 def side_vent_canopy(wall_x, y_center, outward):
     """Rounded hollow canopy over all vents, closed toward the antenna."""
     hood_length = VENT_SLOT_LENGTH + VENT_HOOD_LENGTH_EXTRA
-    y_start = y_center - hood_length / 2.0
+    hood_center_y = y_center + VENT_HOOD_Y_OFFSET
+    y_start = hood_center_y - hood_length / 2.0
     y_end = y_start + hood_length
     z_bottom = min(VENT_SLOT_Z_CENTERS) - VENT_HOOD_BOTTOM_MARGIN
     z_roof_underside = (
@@ -335,7 +341,19 @@ def side_vent_canopy(wall_x, y_center, outward):
         inner_x_a,
     )
 
-    return outer.cut(inner).removeSplitter()
+    canopy = outer.cut(inner).removeSplitter()
+    bottom_edges = [
+        edge for edge in canopy.Edges
+        if (
+            abs(edge.BoundBox.ZMin - z_bottom) < 0.001
+            and abs(edge.BoundBox.ZMax - z_bottom) < 0.001
+        )
+    ]
+    if bottom_edges:
+        canopy = canopy.makeFillet(
+            VENT_HOOD_BOTTOM_EDGE_RADIUS, bottom_edges
+        ).removeSplitter()
+    return canopy
 
 
 def add_antenna_tube(base):
