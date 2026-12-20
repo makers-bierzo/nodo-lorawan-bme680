@@ -65,6 +65,18 @@ VENT_SLOT_LENGTH = 20.0
 VENT_SLOT_HEIGHT = 2.2
 VENT_SLOT_Z_CENTERS = (13.0, 19.0, 25.0)
 VENT_SLOT_Y_CENTER_FROM_ANTENNA_END = 20.0
+VENT_HOOD_LENGTH_EXTRA = 6.0
+VENT_HOOD_PROJECTION = 6.0
+VENT_HOOD_FRONT_THICKNESS = 1.2
+VENT_HOOD_END_THICKNESS = 1.2
+VENT_HOOD_ROOT_OVERLAP = 0.4
+VENT_HOOD_CORNER_RADIUS = 2.0
+VENT_HOOD_TOP_EDGE_RADIUS = 0.8
+VENT_HOOD_INNER_RADIUS = 0.8
+VENT_HOOD_BOTTOM_MARGIN = 2.0
+VENT_HOOD_ROOF_UNDERSIDE_MARGIN = 2.8
+VENT_HOOD_ROOF_OUTER_TOP_MARGIN = 3.8
+VENT_HOOD_ROOF_INNER_TOP_MARGIN = 4.6
 ANTENNA_LENGTH = 70.0
 ANTENNA_TUBE_OUTER_DIAMETER = 14.0
 ANTENNA_TUBE_WALL = 2.0
@@ -111,6 +123,43 @@ def rounded_box(x, y, z, dx, dy, dz, radius, edge_radius=0.0):
             )
         ]
         shape = shape.makeFillet(edge_radius, top_edges)
+    return shape
+
+
+def rounded_box_away_from_root(
+    x, y, z, dx, dy, dz, radius, root_x, edge_radius=0.0
+):
+    """Round exposed canopy edges while keeping its wall joint square."""
+    shape = box(x, y, z, dx, dy, dz)
+    tolerance = 0.001
+    vertical_edges = []
+    for edge in shape.Edges:
+        vertices = edge.Vertexes
+        if (
+            len(vertices) == 2
+            and abs(vertices[0].Point.z - vertices[1].Point.z) > 0.01
+            and abs(vertices[0].Point.x - vertices[1].Point.x) < tolerance
+            and abs(vertices[0].Point.y - vertices[1].Point.y) < tolerance
+            and all(abs(vertex.Point.x - root_x) > tolerance for vertex in vertices)
+        ):
+            vertical_edges.append(edge)
+    if vertical_edges and radius > 0.0:
+        shape = shape.makeFillet(radius, vertical_edges)
+
+    if edge_radius > 0.0:
+        top_edges = [
+            edge for edge in shape.Edges
+            if all(
+                abs(vertex.Point.z - (z + dz)) < tolerance
+                for vertex in edge.Vertexes
+            )
+            and all(
+                abs(vertex.Point.x - root_x) > tolerance
+                for vertex in edge.Vertexes
+            )
+        ]
+        if top_edges:
+            shape = shape.makeFillet(edge_radius, top_edges)
     return shape
 
 
@@ -227,6 +276,64 @@ def side_vent_slot(x, y_center, z_center, length, height, depth):
             )
         )
     return slot
+
+
+def side_vent_canopy(wall_x, y_center, outward):
+    """Rounded hollow canopy over all vents, closed toward the antenna."""
+    hood_length = VENT_SLOT_LENGTH + VENT_HOOD_LENGTH_EXTRA
+    y_start = y_center - hood_length / 2.0
+    y_end = y_start + hood_length
+    z_bottom = min(VENT_SLOT_Z_CENTERS) - VENT_HOOD_BOTTOM_MARGIN
+    z_roof_underside = (
+        max(VENT_SLOT_Z_CENTERS) + VENT_HOOD_ROOF_UNDERSIDE_MARGIN
+    )
+    z_roof_outer_top = (
+        max(VENT_SLOT_Z_CENTERS) + VENT_HOOD_ROOF_OUTER_TOP_MARGIN
+    )
+    z_roof_inner_top = (
+        max(VENT_SLOT_Z_CENTERS) + VENT_HOOD_ROOF_INNER_TOP_MARGIN
+    )
+    outer_u_min = -VENT_HOOD_ROOT_OVERLAP
+    outer_u_max = VENT_HOOD_PROJECTION
+    inner_u_min = outer_u_min - 0.1
+    inner_u_max = outer_u_max - VENT_HOOD_FRONT_THICKNESS
+
+    def x_at(u):
+        return wall_x + outward * u
+
+    outer_x_a = x_at(outer_u_min)
+    outer_x_b = x_at(outer_u_max)
+    outer = rounded_box_away_from_root(
+        min(outer_x_a, outer_x_b),
+        y_start,
+        z_bottom,
+        abs(outer_x_b - outer_x_a),
+        hood_length,
+        z_roof_inner_top - z_bottom,
+        VENT_HOOD_CORNER_RADIUS,
+        outer_x_a,
+        VENT_HOOD_TOP_EDGE_RADIUS,
+    )
+
+    # Hollow the canopy from below and through the far-end mouth. The
+    # remaining front, roof and antenna-facing end form the rain baffle.
+    inner_x_a = x_at(inner_u_min)
+    inner_x_b = x_at(inner_u_max)
+    inner_y_start = y_start - 0.1
+    inner_y_end = y_end - VENT_HOOD_END_THICKNESS
+    inner_z_start = z_bottom - 0.1
+    inner = rounded_box_away_from_root(
+        min(inner_x_a, inner_x_b),
+        inner_y_start,
+        inner_z_start,
+        abs(inner_x_b - inner_x_a),
+        inner_y_end - inner_y_start,
+        z_roof_underside - inner_z_start,
+        VENT_HOOD_INNER_RADIUS,
+        inner_x_a,
+    )
+
+    return outer.cut(inner).removeSplitter()
 
 
 def add_antenna_tube(base):
@@ -546,13 +653,17 @@ def make_base():
         )
         base = base.fuse(battery_support)
 
-    # Three rounded ventilation slots on each side wall, shifted toward the
-    # antenna end to leave room for future rain hoods near the mounting tabs.
-    for x in (-0.2, CASE_X - WALL - 0.2):
+    # Three rounded ventilation slots on each side wall, covered together by
+    # one open-bottom canopy whose closed end faces the antenna.
+    vent_sides = (
+        (-0.2, 0.0, -1.0),
+        (CASE_X - WALL - 0.2, CASE_X, 1.0),
+    )
+    for slot_x, wall_x, outward in vent_sides:
         for z in VENT_SLOT_Z_CENTERS:
             base = base.cut(
                 side_vent_slot(
-                    x,
+                    slot_x,
                     VENT_SLOT_Y_CENTER,
                     z,
                     VENT_SLOT_LENGTH,
@@ -560,6 +671,9 @@ def make_base():
                     WALL + 0.4,
                 )
             )
+        base = base.fuse(
+            side_vent_canopy(wall_x, VENT_SLOT_Y_CENTER, outward)
+        )
     base = add_antenna_tube(base)
     return base.removeSplitter(), screw_centers
 
