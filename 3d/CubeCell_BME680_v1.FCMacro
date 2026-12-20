@@ -74,6 +74,8 @@ ANTENNA_TUBE_ROOT_LENGTH = WALL + 0.2
 ANTENNA_TUBE_CENTER_Z = BASE_HEIGHT / 2.0
 LID_THICKNESS = 2.4
 LID_SKIRT_HEIGHT = 7.0
+LID_SCREW_BOSS_RADIUS = 2.8
+LID_SKIRT_BOSS_CLEARANCE = 1.0
 GASKET_GROOVE_WIDTH = 1.5
 GASKET_GROOVE_DEPTH = 0.8
 CASE_X = PCB_WIDTH + 2.0 * (BOARD_CLEARANCE + WALL)
@@ -433,7 +435,6 @@ def make_base():
     # Four corner screw bosses for the lid. Blind 2.5 mm pilot holes accept
     # M3 self-tapping screws (verify with the chosen filament and screw).
     corner = 4.0
-    boss_radius = 2.8
     screw_centers = (
         (corner, corner),
         (CASE_X - corner, corner),
@@ -442,7 +443,7 @@ def make_base():
     )
     for x, y in screw_centers:
         boss = Part.makeCylinder(
-            boss_radius, BASE_HEIGHT - FLOOR, Vector(x, y, FLOOR)
+            LID_SCREW_BOSS_RADIUS, BASE_HEIGHT - FLOOR, Vector(x, y, FLOOR)
         )
         base = base.fuse(boss)
 
@@ -595,6 +596,18 @@ def make_lid(screw_centers):
         lid = lid.cut(
             Part.makeCylinder(
                 1.7, screw_hole_depth, Vector(x, y, screw_hole_z)
+            )
+        )
+
+    # Relieve the skirt around the base's screw bosses. The bosses sit close
+    # to the case corners and otherwise collide with the locating skirt.
+    relief_radius = LID_SCREW_BOSS_RADIUS + LID_SKIRT_BOSS_CLEARANCE
+    relief_z = BASE_HEIGHT - LID_SKIRT_HEIGHT - 0.01
+    relief_depth = LID_SKIRT_HEIGHT + 0.01
+    for x, y in screw_centers:
+        lid = lid.cut(
+            Part.makeCylinder(
+                relief_radius, relief_depth, Vector(x, y, relief_z)
             )
         )
 
