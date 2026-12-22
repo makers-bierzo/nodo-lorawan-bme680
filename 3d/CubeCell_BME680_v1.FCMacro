@@ -61,28 +61,20 @@ MOUNT_TAB_HOLE_DIAMETER = 4.5
 MOUNT_TAB_SLOT_WIDTH = 3.0
 MOUNT_TAB_SLOT_LENGTH = 8.0
 MOUNT_TAB_SLOT_OFFSET = 8.4
-VENT_SLOT_LENGTH = 20.0
-VENT_SLOT_HEIGHT = 2.2
+VENT_SLOT_LENGTH = 18.0
+VENT_SLOT_HEIGHT = 2.4
 VENT_SLOT_Z_CENTERS = (13.0, 19.0, 25.0)
 VENT_SLOT_Y_CENTER_FROM_ANTENNA_END = 19.0
-VENT_HOOD_Y_OFFSET = 1.0
-VENT_HOOD_LENGTH_EXTRA = 6.0
-VENT_HOOD_PROJECTION = 6.0
-VENT_HOOD_FRONT_THICKNESS = 1.2
-VENT_HOOD_END_THICKNESS = 1.2
+# Rounded bell over the vents, shaped like the v2 prototype hood: flat roof
+# and floor tangent to one semicircular end cap, uniform 2 mm shell, closed
+# toward the antenna and open at the opposite mouth.
+VENT_HOOD_PROJECTION = 8.0
+VENT_HOOD_FRONT_THICKNESS = 2.0
+VENT_HOOD_SHELL = 2.0
 VENT_HOOD_ROOT_OVERLAP = 0.4
-VENT_HOOD_CORNER_RADIUS = 2.0
-VENT_HOOD_TOP_EDGE_RADIUS = 0.8
-VENT_HOOD_INNER_RADIUS = 0.8
-VENT_HOOD_BOTTOM_EDGE_RADIUS = 0.8
-VENT_HOOD_ROOF_UNDERSIDE_MARGIN = 2.8
-VENT_HOOD_ROOF_OUTER_TOP_MARGIN = 3.8
-VENT_HOOD_ROOF_INNER_TOP_MARGIN = 4.6
-VENT_HOOD_BOTTOM_THICKNESS = (
-    VENT_HOOD_ROOF_INNER_TOP_MARGIN - VENT_HOOD_ROOF_UNDERSIDE_MARGIN
-)
-# Match the exterior margins above and below the vents to center them vertically.
-VENT_HOOD_BOTTOM_MARGIN = VENT_HOOD_ROOF_INNER_TOP_MARGIN
+VENT_HOOD_LENGTH_BEFORE = 12.0  # mouth edge before the vent-slot centre
+VENT_HOOD_LENGTH_AFTER = 15.0   # cap tip after the vent-slot centre
+VENT_HOOD_HEIGHT = 24.0
 ANTENNA_LENGTH = 70.0
 ANTENNA_TUBE_OUTER_DIAMETER = 14.0
 ANTENNA_TUBE_WALL = 2.0
@@ -129,43 +121,6 @@ def rounded_box(x, y, z, dx, dy, dz, radius, edge_radius=0.0):
             )
         ]
         shape = shape.makeFillet(edge_radius, top_edges)
-    return shape
-
-
-def rounded_box_away_from_root(
-    x, y, z, dx, dy, dz, radius, root_x, edge_radius=0.0
-):
-    """Round exposed canopy edges while keeping its wall joint square."""
-    shape = box(x, y, z, dx, dy, dz)
-    tolerance = 0.001
-    vertical_edges = []
-    for edge in shape.Edges:
-        vertices = edge.Vertexes
-        if (
-            len(vertices) == 2
-            and abs(vertices[0].Point.z - vertices[1].Point.z) > 0.01
-            and abs(vertices[0].Point.x - vertices[1].Point.x) < tolerance
-            and abs(vertices[0].Point.y - vertices[1].Point.y) < tolerance
-            and all(abs(vertex.Point.x - root_x) > tolerance for vertex in vertices)
-        ):
-            vertical_edges.append(edge)
-    if vertical_edges and radius > 0.0:
-        shape = shape.makeFillet(radius, vertical_edges)
-
-    if edge_radius > 0.0:
-        top_edges = [
-            edge for edge in shape.Edges
-            if all(
-                abs(vertex.Point.z - (z + dz)) < tolerance
-                for vertex in edge.Vertexes
-            )
-            and all(
-                abs(vertex.Point.x - root_x) > tolerance
-                for vertex in edge.Vertexes
-            )
-        ]
-        if top_edges:
-            shape = shape.makeFillet(edge_radius, top_edges)
     return shape
 
 
@@ -285,75 +240,51 @@ def side_vent_slot(x, y_center, z_center, length, height, depth):
 
 
 def side_vent_canopy(wall_x, y_center, outward):
-    """Rounded hollow canopy over all vents, closed toward the antenna."""
-    hood_length = VENT_SLOT_LENGTH + VENT_HOOD_LENGTH_EXTRA
-    hood_center_y = y_center + VENT_HOOD_Y_OFFSET
-    y_start = hood_center_y - hood_length / 2.0
-    y_end = y_start + hood_length
-    z_bottom = min(VENT_SLOT_Z_CENTERS) - VENT_HOOD_BOTTOM_MARGIN
-    z_roof_underside = (
-        max(VENT_SLOT_Z_CENTERS) + VENT_HOOD_ROOF_UNDERSIDE_MARGIN
-    )
-    z_roof_outer_top = (
-        max(VENT_SLOT_Z_CENTERS) + VENT_HOOD_ROOF_OUTER_TOP_MARGIN
-    )
-    z_roof_inner_top = (
-        max(VENT_SLOT_Z_CENTERS) + VENT_HOOD_ROOF_INNER_TOP_MARGIN
-    )
-    outer_u_min = -VENT_HOOD_ROOT_OVERLAP
-    outer_u_max = VENT_HOOD_PROJECTION
-    inner_u_min = outer_u_min - 0.1
-    inner_u_max = outer_u_max - VENT_HOOD_FRONT_THICKNESS
+    """Capsule-profile bell over all vents, closed toward the antenna.
+
+    Flat roof and floor tangent to one semicircular end cap, like the v2
+    hood: the cap closes the antenna-facing end, the opposite mouth stays
+    open for air exchange and a uniform shell wraps roof, floor, cap and
+    front face.
+    """
+    half_height = VENT_HOOD_HEIGHT / 2.0
+    y_start = y_center - VENT_HOOD_LENGTH_BEFORE
+    y_end = y_center + VENT_HOOD_LENGTH_AFTER
+    y_cap_center = y_end - half_height
+    z_center = (
+        min(VENT_SLOT_Z_CENTERS) + max(VENT_SLOT_Z_CENTERS)
+    ) / 2.0
+    z_bottom = z_center - half_height
 
     def x_at(u):
         return wall_x + outward * u
 
-    outer_x_a = x_at(outer_u_min)
-    outer_x_b = x_at(outer_u_max)
-    outer = rounded_box_away_from_root(
-        min(outer_x_a, outer_x_b),
-        y_start,
-        z_bottom,
-        abs(outer_x_b - outer_x_a),
-        hood_length,
-        z_roof_inner_top - z_bottom,
-        VENT_HOOD_CORNER_RADIUS,
-        outer_x_a,
-        VENT_HOOD_TOP_EDGE_RADIUS,
-    )
-
-    # Hollow the canopy through its root and opposite-end mouth while keeping
-    # the floor, front, roof and antenna-facing end closed as rain baffles.
-    inner_x_a = x_at(inner_u_min)
-    inner_x_b = x_at(inner_u_max)
-    inner_y_start = y_start - 0.1
-    inner_y_end = y_end - VENT_HOOD_END_THICKNESS
-    # Keep a closed floor while leaving clearance below the lowest vent slot.
-    inner_z_start = z_bottom + VENT_HOOD_BOTTOM_THICKNESS
-    inner = rounded_box_away_from_root(
-        min(inner_x_a, inner_x_b),
-        inner_y_start,
-        inner_z_start,
-        abs(inner_x_b - inner_x_a),
-        inner_y_end - inner_y_start,
-        z_roof_underside - inner_z_start,
-        VENT_HOOD_INNER_RADIUS,
-        inner_x_a,
-    )
-
-    canopy = outer.cut(inner).removeSplitter()
-    bottom_edges = [
-        edge for edge in canopy.Edges
-        if (
-            abs(edge.BoundBox.ZMin - z_bottom) < 0.001
-            and abs(edge.BoundBox.ZMax - z_bottom) < 0.001
+    def rounded_profile(u_start, u_end, y_a, y_b, half):
+        """Extruded profile: straight section plus tangent semicircular cap."""
+        x_a = x_at(u_start)
+        x_b = x_at(u_end)
+        depth = abs(x_b - x_a)
+        direction = Vector(1.0 if x_b > x_a else -1.0, 0.0, 0.0)
+        straight = Part.makeBox(
+            depth, y_b - y_a, 2.0 * half,
+            Vector(min(x_a, x_b), y_a, z_center - half),
         )
-    ]
-    if bottom_edges:
-        canopy = canopy.makeFillet(
-            VENT_HOOD_BOTTOM_EDGE_RADIUS, bottom_edges
-        ).removeSplitter()
-    return canopy
+        cap = Part.makeCylinder(
+            half, depth, Vector(x_a, y_cap_center, z_center), direction
+        )
+        return straight.fuse(cap)
+
+    outer = rounded_profile(
+        -VENT_HOOD_ROOT_OVERLAP, VENT_HOOD_PROJECTION,
+        y_start, y_cap_center, half_height,
+    )
+    inner_half = half_height - VENT_HOOD_SHELL
+    inner = rounded_profile(
+        -VENT_HOOD_ROOT_OVERLAP - 0.1,
+        VENT_HOOD_PROJECTION - VENT_HOOD_FRONT_THICKNESS,
+        y_start - 0.1, y_cap_center, inner_half,
+    )
+    return outer.cut(inner).removeSplitter()
 
 
 def add_antenna_tube(base):
